@@ -1,10 +1,11 @@
 :root{
   --bg:#f4f6fb;--surface:#ffffff;--surface2:#f1f4f9;--text:#0f172a;--muted:#5b6678;--line:#e2e8f0;
-  --primary:#2563eb;--primary-ink:#ffffff;--primary-soft:#e6eeff;
-  --safe:#16a34a;--warn:#d97706;--over:#dc2626;--income:#0f9d58;
+  --primary:#1d4ed8;--primary-ink:#ffffff;--primary-soft:#e6eeff;
+  --safe:#146c32;--warn:#9a4d04;--over:#b91c1c;--income:#146c32;
   --shadow:0 1px 2px rgba(15,23,42,.06),0 4px 16px rgba(15,23,42,.06);
   --radius:16px;
   --c0:#ea580c;--c1:#a16207;--c2:#0284c7;--c3:#7c3aed;--c4:#0d9488;--c5:#db2777;--c6:#64748b;
+  --t-sky:#e8eef9;--t-plinth:#c9d3e6;--t-tile:#f6f8fc;--t-grid:#aab8d3;--t-label:#334155;--t-label-dim:#94a3b8;--t-beacon:#ff3b30;--t-today:#0d9488;
   color-scheme:light;
 }
 [data-theme="dark"]{
@@ -13,6 +14,7 @@
   --safe:#4ade80;--warn:#fbbf24;--over:#f87171;--income:#4ade80;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.35);
   --c0:#fb923c;--c1:#eab308;--c2:#38bdf8;--c3:#a78bfa;--c4:#2dd4bf;--c5:#f472b6;--c6:#94a3b8;
+  --t-sky:#070b18;--t-plinth:#1c2646;--t-tile:#252f55;--t-grid:#33427a;--t-label:#cbd5f0;--t-label-dim:#6c7aa6;--t-beacon:#ff5648;--t-today:#2dd4bf;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -126,6 +128,7 @@ input:focus,select:focus{border-color:var(--primary)}
 .dn{font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5}
 .badge{font-size:11px;font-weight:700;border-radius:6px;padding:0 5px;background:color-mix(in srgb,var(--over) 14%,transparent);color:var(--over);max-width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
 .badge.low{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
+[data-theme="dark"] .badge.low{color:#8fb3ff}
 .badge.inc{background:color-mix(in srgb,var(--income) 16%,transparent);color:var(--income)}
 
 .chart-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
@@ -209,9 +212,51 @@ input:focus,select:focus{border-color:var(--primary)}
 .toast-act{flex:none;border:0;background:transparent;color:#93c5fd;font-weight:800;cursor:pointer;padding:4px 8px;border-radius:8px}
 [data-theme="dark"] .toast-act{color:#1d4ed8}
 .toast-act:hover{background:color-mix(in srgb,var(--primary) 18%,transparent)}
+
+/* ---- v2：3D 立体月历地形 ---- */
+.chart-head{flex-wrap:wrap}
+.pane[hidden],.t3d-msg[hidden],.daycard[hidden],.t3d-fallback[hidden],.t3d-tip[hidden]{display:none}
+.pane:not([hidden]){animation:pop .26s cubic-bezier(.34,1.56,.64,1)}
+.t3d-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:10px}
+.t3d-hint{font-size:12px}
+.t3d-wrap{position:relative}
+.t3d-stage{position:relative;height:440px;border-radius:14px;overflow:hidden;background:var(--t-sky);border:1px solid var(--line);touch-action:pan-y}
+.t3d-canvas{display:block;width:100%;height:100%;cursor:grab;outline:none}
+.t3d-canvas:active{cursor:grabbing}
+.t3d-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border-radius:999px;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid var(--line);font-size:13px;color:var(--muted);pointer-events:none;text-align:center;max-width:90%}
+.t3d-tip{position:absolute;z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:2px;background:color-mix(in srgb,var(--surface) 95%,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:var(--shadow);font-size:12.5px;line-height:1.4;max-width:230px}
+.t3d-tip b{font-size:13px}
+.t3d-tip em{font-style:normal;font-weight:700;color:#fff;background:var(--over);border-radius:999px;padding:1px 8px;align-self:flex-start;margin-top:2px;font-size:11.5px}
+.t3d-fallback{background:var(--surface2);border:1px dashed var(--warn);border-radius:12px;padding:14px;color:var(--text);font-size:14px}
+.t3d-legend{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.t3d-legend li{display:inline-flex;align-items:center;gap:6px}
+.t3d-legend i{width:11px;height:11px;border-radius:3px;background:var(--c,var(--muted));display:inline-block}
+.t3d-legend li.warn i{background:var(--t-beacon);border-radius:50%;box-shadow:0 0 0 3px color-mix(in srgb,var(--t-beacon) 28%,transparent)}
+.t3d-note{margin:8px 0 0;font-size:12px}
+.daycard{position:absolute;top:10px;right:10px;width:268px;max-height:calc(100% - 20px);overflow:auto;background:color-mix(in srgb,var(--surface) 96%,transparent);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;z-index:6;animation:pop .22s cubic-bezier(.34,1.56,.64,1)}
+.dc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dc-head b{font-size:15px}
+.dc-over{font-size:11.5px;font-weight:700;color:#fff;background:var(--over);border-radius:999px;padding:1px 8px}
+.dc-total{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin:4px 0 8px}
+.dc-cats,.dc-list{list-style:none;margin:0;padding:0}
+.dc-cats{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:8px;font-size:12px;color:var(--muted)}
+.dc-cats li{display:inline-flex;align-items:center;gap:5px}
+.dc-cats i{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}
+.dc-list li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.dc-list li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dc-list li span:last-child{font-weight:700;font-variant-numeric:tabular-nums;flex:none}
+.dc-list .none{color:var(--muted);display:block}
+.dc-actions{display:flex;gap:8px;margin-top:10px}
+.dc-actions .btn{flex:1}
+@media (max-width:560px){
+  .t3d-stage{height:340px}
+  .daycard{position:static;width:auto;max-height:none;margin-top:10px}
+  .chart-head .seg{max-width:100%}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
   .seg button:active,.chip:active span{transform:none}
   .entries li.row-new{animation:none!important;background-color:color-mix(in srgb,var(--primary) 10%,transparent)}
   .toast{animation:none!important}
+  .pane:not([hidden]),.daycard{animation:none!important}
 }

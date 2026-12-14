@@ -73,13 +73,47 @@
       </section>
 
       <section class="card c-charts" aria-labelledby="h-chart">
-        <h3 id="h-chart">图表汇总</h3>
-        <div class="chart-split">
-          <div class="donut-wrap"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="分类占比环形图"></svg></div>
-          <ul class="legend" id="legend"></ul>
+        <div class="card-head chart-head">
+          <h3 id="h-chart">图表汇总</h3>
+          <div class="seg" id="chartSeg" role="group" aria-label="图表视图">
+            <button type="button" data-mode="2d" aria-pressed="true">2D 图表</button>
+            <button type="button" data-mode="3d" aria-pressed="false">3D 立体月历地形</button>
+          </div>
         </div>
-        <h4>每日支出趋势</h4>
-        <div class="trend-wrap"><svg id="trend" viewBox="0 0 640 190" role="img" aria-label="每日支出柱状图" preserveAspectRatio="xMidYMid meet"></svg></div>
+        <div id="pane2d" class="pane">
+          <div class="chart-split">
+            <div class="donut-wrap"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="分类占比环形图"></svg></div>
+            <ul class="legend" id="legend"></ul>
+          </div>
+          <h4>每日支出趋势</h4>
+          <div class="trend-wrap"><svg id="trend" viewBox="0 0 640 190" role="img" aria-label="每日支出柱状图" preserveAspectRatio="xMidYMid meet"></svg></div>
+        </div>
+        <div id="pane3d" class="pane" data-state="idle" hidden>
+          <div class="t3d-bar">
+            <div class="seg" id="presetSeg" role="group" aria-label="镜头预设">
+              <button type="button" data-preset="overview" aria-pressed="true">全景</button>
+              <button type="button" data-preset="top" aria-pressed="false">顶视</button>
+              <button type="button" data-preset="side" aria-pressed="false">侧视</button>
+            </div>
+            <span class="muted t3d-hint">拖动旋转 · 滚轮/双指缩放 · 点柱子看当天明细</span>
+          </div>
+          <div class="t3d-wrap">
+            <div class="t3d-stage" id="stage3d">
+              <div class="t3d-msg" id="empty3d" hidden>本月还没有记录，记一笔就会长出柱子。</div>
+              <div class="t3d-msg t3d-load" id="load3d">正在载入 3D 场景…</div>
+            </div>
+            <aside class="daycard" id="dayCard" aria-label="当天明细卡" hidden>
+              <div class="dc-head"><b id="dcTitle"></b><span class="dc-over" id="dcOver" hidden>超日均预算</span></div>
+              <div class="dc-total" id="dcTotal"></div>
+              <ul class="dc-cats" id="dcCats"></ul>
+              <ul class="dc-list" id="dcList"></ul>
+              <div class="dc-actions"><button type="button" class="btn small ghost" id="dcClose">关闭</button><button type="button" class="btn small" id="dcClear">清除筛选</button></div>
+            </aside>
+          </div>
+          <div class="t3d-fallback" id="fallback3d" role="alert" hidden>当前浏览器或设备没有开启 WebGL，无法显示 3D 立体月历地形。请切换回「2D 图表」，数据不受影响。</div>
+          <ul class="t3d-legend" id="legend3d"></ul>
+          <p class="muted t3d-note" id="note3d"></p>
+        </div>
       </section>
 
       <section class="card c-list" aria-labelledby="h-list">

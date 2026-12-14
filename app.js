@@ -14,7 +14,7 @@ var ICONS = {
   '其他': '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>'
 };
 var CATS = ['食堂', '咖啡', '交通', '房租', '话费', '网购', '其他'];
-var LS_DATA = 'krb.data.v1', LS_THEME = 'krb.theme';
+var LS_DATA = 'krb.data.v1', LS_THEME = 'krb.theme', LS_CHART = 'krb.chart';
 var DEFAULT_RATES = { CNY: 190, USD: 1400 };
 var DEFAULT_BUDGET_KRW = 1000000;
 
@@ -151,15 +151,15 @@ function numStr(v, cur) { return cur === 'KRW' ? String(Math.round(v)) : String(
 function ymOf(date) { return date.slice(0, 7); }
 function monthStats() {
   var ym = view.ym, y = +ym.slice(0, 4), m = +ym.slice(5, 7), n = dim(y, m);
-  var days = [], cats = {}, total = 0, count = 0, i;
-  for (i = 0; i <= n; i++) days.push(0);
+  var days = [], dcat = [], dcnt = [], cats = {}, total = 0, count = 0, i;
+  for (i = 0; i <= n; i++) { days.push(0); dcat.push([0, 0, 0, 0, 0, 0, 0]); dcnt.push(0); }
   CATS.forEach(function (c) { cats[c] = 0; });
   state.entries.forEach(function (e) {
     if (ymOf(e.date) !== ym) return;
     var v = inBase(e);
-    days[+e.date.slice(8, 10)] += v; cats[e.cat] += v; total += v; count++;
+    var di = +e.date.slice(8, 10); days[di] += v; dcat[di][catIdx(e.cat)] += v; dcnt[di]++; cats[e.cat] += v; total += v; count++;
   });
-  return { y: y, m: m, n: n, days: days, cats: cats, total: total, count: count };
+  return { y: y, m: m, n: n, days: days, dcat: dcat, dcnt: dcnt, cats: cats, total: total, count: count };
 }
 
 /* ---------- 渲染 ---------- */
@@ -182,7 +182,7 @@ function toast(text, opt) {
   }, opt.ms || 3200);
 }
 function entryLabel(e) { return e.cat + ' ' + fmt(e.amount, e.cur, { plus: true }) + (e.note ? ' · ' + e.note : ''); }
-function renderAll() { stats = monthStats(); renderTop(); renderBudget(); renderCal(); renderCharts(); renderList(); renderSample(); renderConv(); }
+function renderAll() { stats = monthStats(); renderTop(); renderBudget(); renderCal(); renderCharts(); renderList(); renderSample(); renderConv(); render3D(); }
 
 function renderTop() {
   $('monthLabel').textContent = stats.y + ' 年 ' + stats.m + ' 月';
@@ -338,6 +338,85 @@ function syncInputs() {
   });
 }
 
+/* ---------- v2：3D 立体月历地形 ---------- */
+var chartMode = '2d', terrain = null, t3State = 'idle', closedDay = null, WD = ['日', '一', '二', '三', '四', '五', '六'];
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function terrainColors() {
+  var cats = [], i; for (i = 0; i < 7; i++) cats.push(cssVar('--c' + i));
+  var th = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  return { theme: th, cats: cats, income: cssVar('--income'), primary: cssVar('--primary'), sky: cssVar('--t-sky'), plinth: cssVar('--t-plinth'), tile: cssVar('--t-tile'), grid: cssVar('--t-grid'),
+    label: cssVar('--t-label'), labelDim: cssVar('--t-label-dim'), beacon: cssVar('--t-beacon'), todayBg: cssVar('--t-today') };
+}
+function terrainData() {
+  var b = base(), n = stats.n, bud = state.settings.budgetKRW / toKRW(b), per = bud > 0 ? bud / n : 0, days = [null], d, i;
+  for (d = 1; d <= n; d++) {
+    var ds = stats.y + '-' + pad(stats.m) + '-' + pad(d), v = stats.days[d], best = -1, bv = 0;
+    for (i = 0; i < 7; i++) if (stats.dcat[d][i] > bv + 1e-9) { bv = stats.dcat[d][i]; best = i; }
+    days.push({ ds: ds, v: v, cat: v > 0 ? best : -1, count: stats.dcnt[d], over: per > 0 && v > per, total: fmt(v, b), catName: v > 0 && best >= 0 ? CATS[best] : '',
+      title: stats.m + '月' + d + '日 周' + WD[new Date(stats.y, stats.m - 1, d).getDay()] });
+  }
+  return { y: stats.y, m: stats.m, n: n, lead: (new Date(stats.y, stats.m - 1, 1).getDay() + 6) % 7, today: todayStr(), sel: view.day, perDay: per, perDayText: per > 0 ? fmt(per, b) : '', days: days, colors: terrainColors() };
+}
+function setT3(st) { t3State = st; $('pane3d').setAttribute('data-state', st); }
+function loadTerrain(cb) {
+  if (window.KRTerrain) { cb(); return; }
+  var s = document.createElement('script'); s.src = './terrain.js';
+  s.onload = function () { cb(); }; s.onerror = function () { cb(new Error('load')); };
+  document.head.appendChild(s);
+}
+function ensureTerrain() {
+  if (terrain || t3State === 'loading') return;
+  if (t3State === 'fallback') { return; }
+  setT3('loading');
+  loadTerrain(function (err) {
+    var t = null;
+    if (!err && window.KRTerrain) {
+      try { t = window.KRTerrain.create($('stage3d'), { onPick: pick3D, onCamera: syncPresetBtns, onLost: function () { setT3('fallback'); $('fallback3d').hidden = false; $('stage3d').hidden = true; }, onRestored: function () { setT3('ready'); $('fallback3d').hidden = true; $('stage3d').hidden = false; render3D(); } }); } catch (e) { t = null; }
+    }
+    if (!t) { setT3('fallback'); $('stage3d').hidden = true; $('fallback3d').hidden = false; $('legend3d').innerHTML = ''; return; }
+    terrain = t; $('load3d').hidden = true; setT3('ready'); window.__krb3d = { state: function () { return terrain.getState(); }, project: function (ds) { return terrain.project(ds); } };
+    terrain.setActive(chartMode === '3d'); render3D();
+  });
+}
+function pick3D(ds) { view.day = view.day === ds ? null : ds; renderAll(); }
+function syncPresetBtns(p) {
+  Array.prototype.forEach.call($('presetSeg').querySelectorAll('button'), function (bt) { bt.setAttribute('aria-pressed', String(bt.getAttribute('data-preset') === p)); });
+}
+function setChartMode(mode, persist) {
+  chartMode = mode;
+  Array.prototype.forEach.call($('chartSeg').querySelectorAll('button'), function (bt) { bt.setAttribute('aria-pressed', String(bt.getAttribute('data-mode') === mode)); });
+  $('pane2d').hidden = mode !== '2d'; $('pane3d').hidden = mode !== '3d';
+  if (persist) { try { store.setItem(LS_CHART, mode); } catch (e) {} }
+  if (mode === '3d') { ensureTerrain(); if (terrain) terrain.setActive(true); render3D(); }
+  else { if (terrain) terrain.setActive(false); if (stats) renderCharts(); }
+}
+function render3D() {
+  if (chartMode !== '3d' || !stats) return;
+  var dt = terrainData(), over = 0, i, lg = '', b = base();
+  for (i = 1; i <= dt.n; i++) if (dt.days[i].over) over++;
+  CATS.forEach(function (c, k) { lg += '<li class="cat-' + k + '"><i></i>' + c + '</li>'; });
+  lg += '<li class="warn"><i></i>红色顶灯 = 超过日均预算' + (dt.perDay > 0 ? ' ' + fmt(dt.perDay, b) : '（未设预算）') + '</li>';
+  $('legend3d').innerHTML = lg;
+  $('note3d').textContent = '柱高 = 当天净支出（按平方根缩放，便于小额也看得见）· 颜色 = 当天支出最多的分类 · 本月 ' + over + ' 天超过日均预算。';
+  $('empty3d').hidden = stats.count > 0;
+  if (terrain) { terrain.update(dt); var cv = $('stage3d').querySelector('canvas'); if (cv) cv.setAttribute('aria-label', '3D 立体月历地形：' + stats.y + '年' + stats.m + '月，共 ' + over + ' 天超过日均预算'); }
+  renderDayCard();
+}
+function renderDayCard() {
+  var card = $('dayCard'), d = view.day;
+  if (!d) closedDay = null;
+  if (chartMode !== '3d' || !d || d === closedDay || ymOf(d) !== view.ym) { card.hidden = true; return; }
+  var b = base(), list = state.entries.filter(function (e) { return e.date === d; }), cats = [0, 0, 0, 0, 0, 0, 0], tot = 0;
+  list.forEach(function (e) { var v = inBase(e); cats[catIdx(e.cat)] += v; tot += v; });
+  var dn = +d.slice(8, 10), per = state.settings.budgetKRW > 0 ? state.settings.budgetKRW / toKRW(b) / stats.n : 0;
+  $('dcTitle').textContent = stats.m + '月' + dn + '日 周' + WD[new Date(stats.y, stats.m - 1, dn).getDay()];
+  $('dcOver').hidden = !(per > 0 && tot > per);
+  $('dcTotal').textContent = fmt(tot, b);
+  $('dcCats').innerHTML = cats.map(function (v, i) { return v !== 0 ? '<li class="cat-' + i + '"><i></i>' + CATS[i] + ' ' + fmt(v, b) + '</li>' : ''; }).join('');
+  $('dcList').innerHTML = list.length ? list.map(function (e) { return '<li class="cat-' + catIdx(e.cat) + '"><span>' + esc(e.cat) + (e.note ? ' · ' + esc(e.note) : '') + '</span><span>' + fmt(e.amount, e.cur, { plus: true }) + '</span></li>'; }).join('') : '<li><span class="none">这天没有记录</span></li>';
+  card.hidden = false;
+}
+
 /* ---------- 动作 ---------- */
 function setMsg(el, text, kind) { el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
 function commit(flash) { flashId = flash || null; save(); renderAll(); flashId = null; }
@@ -464,7 +543,7 @@ function shiftMonth(delta) {
   var d = new Date(stats.y, stats.m - 1 + delta, 1);
   view.ym = d.getFullYear() + '-' + pad(d.getMonth() + 1); view.day = null; renderAll();
 }
-function setTheme(t) { document.documentElement.setAttribute('data-theme', t); try { store.setItem(LS_THEME, t); } catch (e) {} }
+function setTheme(t) { document.documentElement.setAttribute('data-theme', t); try { store.setItem(LS_THEME, t); } catch (e) {} render3D(); }
 function bindNumber(el, apply) {
   el.addEventListener('input', function () { var v = parseFloat(el.value); apply(isFinite(v) && v >= 0 ? v : null); });
 }
@@ -495,6 +574,10 @@ function init() {
   $('calGrid').addEventListener('click', pickDay);
   $('trend').addEventListener('click', pickDay);
   $('filterClear').addEventListener('click', function () { view.day = null; renderAll(); });
+  $('chartSeg').addEventListener('click', function (e) { var bt = e.target.closest('button[data-mode]'); if (bt) setChartMode(bt.getAttribute('data-mode'), true); });
+  $('presetSeg').addEventListener('click', function (e) { var bt = e.target.closest('button[data-preset]'); if (!bt || !terrain) return; syncPresetBtns(bt.getAttribute('data-preset')); terrain.goPreset(bt.getAttribute('data-preset')); });
+  $('dcClose').addEventListener('click', function () { closedDay = view.day; renderDayCard(); });
+  $('dcClear').addEventListener('click', function () { view.day = null; closedDay = null; renderAll(); });
   $('entryList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-del]'); if (!b) return;
     var id = b.getAttribute('data-del'), idx = -1;
@@ -515,6 +598,7 @@ function init() {
   $('rateReset').addEventListener('click', function () { state.settings.rates = { CNY: DEFAULT_RATES.CNY, USD: DEFAULT_RATES.USD }; save(); syncInputs(); renderAll(); });
   var lastW = window.innerWidth, rz = 0;
   window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (window.innerWidth !== lastW) { lastW = window.innerWidth; renderCharts(); } }, 150); });
+  setChartMode(store.getItem(LS_CHART) === '3d' ? '3d' : '2d', false);
   $('cvAmount').addEventListener('input', renderConv); $('cvFrom').addEventListener('change', renderConv);
 
   bindNumber($('budTotal'), function (v) { state.settings.budgetKRW = v == null ? 0 : v * toKRW(base()); save(); renderAll(); });
