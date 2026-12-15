@@ -132,6 +132,12 @@ function fmt(v, cur, opt) {
   if (neg && (cur === 'KRW' ? a === 0 : a < 0.005)) neg = false;
   return (neg ? '-' : (opt.plus && v > 0 ? '+' : '')) + SYM[cur] + s;
 }
+/* 明细金额显示（只改显示，不改存储：支出存正数、收入/退款存负数）
+   支出不带符号（₩4,500），收入/退款带 +（+¥52.00） */
+function fmtEntry(v, cur) {
+  var t = fmt(Math.abs(v), cur);
+  return v < 0 ? '+' + t : t;
+}
 function compact(v, cur) {
   var a = Math.abs(v), s;
   if (cur === 'KRW') {
@@ -181,7 +187,7 @@ function toast(text, opt) {
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
   }, opt.ms || 3200);
 }
-function entryLabel(e) { return e.cat + ' ' + fmt(e.amount, e.cur, { plus: true }) + (e.note ? ' · ' + e.note : ''); }
+function entryLabel(e) { return e.cat + ' ' + fmtEntry(e.amount, e.cur) + (e.note ? ' · ' + e.note : ''); }
 function renderAll() { stats = monthStats(); renderTop(); renderBudget(); renderCal(); renderCharts(); renderList(); renderSample(); renderConv(); render3D(); }
 
 function renderTop() {
@@ -310,7 +316,7 @@ function renderList() {
   $('listCount').textContent = list.length + ' 条' + (view.day ? '' : ' · 本月');
   if (!list.length) { $('entryList').innerHTML = '<li class="empty-tip">' + (view.day ? '这天没有记录' : '本月还没有记录') + '</li>'; return; }
   $('entryList').innerHTML = list.map(function (e) {
-    var inc = e.amount < 0, orig = fmt(e.amount, e.cur, { plus: true }), second = e.cur !== b ? '<small>≈ ' + fmt(inBase(e), b, { plus: true }) + '</small>' : '';
+    var inc = e.amount < 0, orig = fmtEntry(e.amount, e.cur), second = e.cur !== b ? '<small>≈ ' + fmtEntry(inBase(e), b) + '</small>' : '';
     return '<li class="cat-' + catIdx(e.cat) + (e.id === flashId ? ' row-new' : '') + '" data-id="' + esc(e.id) + '"><span class="ic">' + icon(e.cat, 18) + '</span><div><div class="t"><span class="tt">' + esc(e.cat) + (e.note ? ' · ' + esc(e.note) : '') + '</span>' + (e.sample ? '<span class="tag">示例</span>' : '') + '</div><div class="d">' + e.date + (inc ? ' · 收入/退款' : '') + '</div></div><div class="a' + (inc ? ' inc' : '') + '">' + orig + second + '</div><button type="button" class="del" data-del="' + e.id + '" aria-label="删除这条记录">×</button></li>';
   }).join('');
 }
@@ -413,7 +419,7 @@ function renderDayCard() {
   $('dcOver').hidden = !(per > 0 && tot > per);
   $('dcTotal').textContent = fmt(tot, b);
   $('dcCats').innerHTML = cats.map(function (v, i) { return v !== 0 ? '<li class="cat-' + i + '"><i></i>' + CATS[i] + ' ' + fmt(v, b) + '</li>' : ''; }).join('');
-  $('dcList').innerHTML = list.length ? list.map(function (e) { return '<li class="cat-' + catIdx(e.cat) + '"><span>' + esc(e.cat) + (e.note ? ' · ' + esc(e.note) : '') + '</span><span>' + fmt(e.amount, e.cur, { plus: true }) + '</span></li>'; }).join('') : '<li><span class="none">这天没有记录</span></li>';
+  $('dcList').innerHTML = list.length ? list.map(function (e) { return '<li class="cat-' + catIdx(e.cat) + '"><span>' + esc(e.cat) + (e.note ? ' · ' + esc(e.note) : '') + '</span><span>' + fmtEntry(e.amount, e.cur) + '</span></li>'; }).join('') : '<li><span class="none">这天没有记录</span></li>';
   card.hidden = false;
 }
 
@@ -436,7 +442,7 @@ function addEntry(ev) {
   $('fAmount').value = ''; $('fNote').value = ''; $('fIncome').checked = false;
   commit(r.entry.id);
   toast('已记一笔 · ' + entryLabel(r.entry), { kind: 'ok' });
-  setMsg(msg, '已添加：' + cat + ' ' + fmt(r.entry.amount, r.entry.cur, { plus: true }) + '（' + date + '）', 'ok');
+  setMsg(msg, '已添加：' + cat + ' ' + fmtEntry(r.entry.amount, r.entry.cur) + '（' + date + '）', 'ok');
   $('fAmount').focus();
 }
 

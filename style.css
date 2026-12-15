@@ -130,6 +130,12 @@ input:focus,select:focus{border-color:var(--primary)}
 .badge.low{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
 [data-theme="dark"] .badge.low{color:#8fb3ff}
 .badge.inc{background:color-mix(in srgb,var(--income) 16%,transparent);color:var(--income)}
+/* 日历 badge 专用色：默认/选中（.cal-cell.sel）两种底色、亮/暗色下均 ≥ 4.9:1（留余量） */
+:root{--badge-exp:#a11818;--badge-inc:#125f2c;--badge-low:#1a46c4}
+[data-theme="dark"]{--badge-exp:#fca5a5;--badge-inc:#4ade80;--badge-low:#a3c0ff}
+.cal-cell > .badge{color:var(--badge-exp)}
+.cal-cell > .badge.inc{color:var(--badge-inc)}
+.cal-cell > .badge.low{color:var(--badge-low)}
 
 .chart-split{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
 .donut-wrap svg{width:100%;height:auto;display:block}
