@@ -124,7 +124,8 @@ input:focus,select:focus{border-color:var(--primary)}
 .cal-cell:hover{border-color:var(--primary)}
 .cal-cell.today .dn{background:var(--primary);color:var(--primary-ink);border-radius:999px;padding:0 7px}
 .cal-cell.sel{border-color:var(--primary);box-shadow:0 0 0 2px var(--primary) inset;background:var(--primary-soft)}
-.cal-cell.future{opacity:.7}
+.cal-cell.future{background:color-mix(in srgb,var(--surface2) 45%,transparent)}
+.cal-cell.future .dn{color:var(--muted);font-weight:600} /* 未来日期只淡化底色和日期数字（改用次要文字色，仍 ≥ 4.5），badge 保持不透明（≥ 4.7） */
 .dn{font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5}
 .badge{font-size:11px;font-weight:700;border-radius:6px;padding:0 5px;background:color-mix(in srgb,var(--over) 14%,transparent);color:var(--over);max-width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
 .badge.low{background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary)}
