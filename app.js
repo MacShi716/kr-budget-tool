@@ -132,8 +132,9 @@ function fmt(v, cur, opt) {
   if (neg && (cur === 'KRW' ? a === 0 : a < 0.005)) neg = false;
   return (neg ? '-' : (opt.plus && v > 0 ? '+' : '')) + SYM[cur] + s;
 }
-/* 明细金额显示（只改显示，不改存储：支出存正数、收入/退款存负数）
-   支出不带符号（₩4,500），收入/退款带 +（+¥52.00） */
+/* 金额显示规则（只改显示，不改存储：支出存正数、收入/退款存负数）
+   支出 / 净支出不带符号（₩4,500），收入 / 净收入带 +（+¥52.00）。
+   用于明细、Toast、3D 明细卡合计与分类、日历读屏标签、趋势图提示、3D 悬停提示、分类图例、本月已花。 */
 function fmtEntry(v, cur) {
   var t = fmt(Math.abs(v), cur);
   return v < 0 ? '+' + t : t;
@@ -201,7 +202,7 @@ function budState(pct) { return pct > 100 ? 'over' : pct > 80 ? 'warn' : 'safe';
 function renderBudget() {
   var b = base(), spent = stats.total, bud = state.settings.budgetKRW / toKRW(b);
   var bar = $('budBar'), fill = $('budFill'), pill = $('budPill');
-  $('budSpent').textContent = fmt(spent, b);
+  $('budSpent').textContent = fmtEntry(spent, b);
   if (!(bud > 0)) {
     $('budOf').textContent = '尚未设置本月总预算';
     bar.setAttribute('data-state', 'safe'); bar.setAttribute('aria-valuenow', '0'); fill.style.width = '0%';
@@ -243,7 +244,7 @@ function renderCal() {
       var bc = v < 0 ? 'badge inc' : (v < (b === 'KRW' ? 10000 : conv(10000, 'KRW', b)) ? 'badge low' : 'badge');
       badge = '<span class="' + bc + '">' + (v < 0 ? '+' : '') + compact(v, b) + '</span>';
     }
-    html += '<button type="button" class="' + cls + '" data-day="' + ds + '" aria-pressed="' + (view.day === ds) + '" aria-label="' + m + '月' + d + '日' + (has ? '，' + fmt(v, b) : '，无记录') + '"><span class="dn">' + d + '</span>' + badge + '</button>';
+    html += '<button type="button" class="' + cls + '" data-day="' + ds + '" aria-pressed="' + (view.day === ds) + '" aria-label="' + m + '月' + d + '日' + (has ? (v < 0 ? '，净收入 ' : '，支出 ') + fmtEntry(v, b) : '，无记录') + '"><span class="dn">' + d + '</span>' + badge + '</button>';
   }
   $('calGrid').innerHTML = html;
 }
@@ -272,7 +273,7 @@ function renderCharts() {
     } else if (sum > 0 && v > 0) {
       bar = '<div class="mini"><i data-w="' + share + '"></i></div>';
     }
-    lg += '<li class="cat-' + catIdx(c) + '"><span class="ic">' + icon(c, 16) + '</span><span class="nm">' + c + '<small>' + (v > 0 ? share + '%' : '') + '</small></span><span class="am">' + fmt(v, b) + '</span>' + bar + tag + '</li>';
+    lg += '<li class="cat-' + catIdx(c) + '"><span class="ic">' + icon(c, 16) + '</span><span class="nm">' + c + '<small>' + (v > 0 ? share + '%' : '') + '</small></span><span class="am">' + fmtEntry(v, b) + '</span>' + bar + tag + '</li>';
   });
   if (!lg) lg = '<li class="empty">本月还没有记录，记一笔就能看到分类占比。</li>';
   var ul = $('legend'); ul.innerHTML = lg;
@@ -292,7 +293,7 @@ function renderCharts() {
     var ds = stats.y + '-' + pad(stats.m) + '-' + pad(d), v = Math.max(0, stats.days[d]), h = v / max * ch, x = L + (d - 1) * bw;
     if (v > 0) { tot += v; }
     if (ds <= today) active++;
-    t += '<rect class="tr-bar' + (view.day === ds ? ' sel' : '') + (ds > today ? ' future' : '') + '" data-day="' + ds + '" x="' + (x + bw * 0.15).toFixed(2) + '" y="' + (T + ch - Math.max(h, v > 0 ? 1.5 : 0)).toFixed(2) + '" width="' + (bw * 0.7).toFixed(2) + '" height="' + Math.max(h, v > 0 ? 1.5 : 0).toFixed(2) + '" rx="2"><title>' + stats.m + '月' + d + '日 ' + fmt(stats.days[d], b) + '</title></rect>';
+    t += '<rect class="tr-bar' + (view.day === ds ? ' sel' : '') + (ds > today ? ' future' : '') + '" data-day="' + ds + '" x="' + (x + bw * 0.15).toFixed(2) + '" y="' + (T + ch - Math.max(h, v > 0 ? 1.5 : 0)).toFixed(2) + '" width="' + (bw * 0.7).toFixed(2) + '" height="' + Math.max(h, v > 0 ? 1.5 : 0).toFixed(2) + '" rx="2"><title>' + stats.m + '月' + d + '日 ' + fmtEntry(stats.days[d], b) + '</title></rect>';
     if (d === 1 || d % 5 === 0 || (d === n && n % 5 >= 3)) t += '<text class="tr-txt" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle">' + d + '</text>';
   }
   var avgDen = (stats.y === new Date().getFullYear() && stats.m === new Date().getMonth() + 1) ? Math.max(1, new Date().getDate()) : n;
@@ -358,7 +359,7 @@ function terrainData() {
   for (d = 1; d <= n; d++) {
     var ds = stats.y + '-' + pad(stats.m) + '-' + pad(d), v = stats.days[d], best = -1, bv = 0;
     for (i = 0; i < 7; i++) if (stats.dcat[d][i] > bv + 1e-9) { bv = stats.dcat[d][i]; best = i; }
-    days.push({ ds: ds, v: v, cat: v > 0 ? best : -1, count: stats.dcnt[d], over: per > 0 && v > per, total: fmt(v, b), catName: v > 0 && best >= 0 ? CATS[best] : '',
+    days.push({ ds: ds, v: v, cat: v > 0 ? best : -1, count: stats.dcnt[d], over: per > 0 && v > per, total: fmtEntry(v, b), catName: v > 0 && best >= 0 ? CATS[best] : '',
       title: stats.m + '月' + d + '日 周' + WD[new Date(stats.y, stats.m - 1, d).getDay()] });
   }
   return { y: stats.y, m: stats.m, n: n, lead: (new Date(stats.y, stats.m - 1, 1).getDay() + 6) % 7, today: todayStr(), sel: view.day, perDay: per, perDayText: per > 0 ? fmt(per, b) : '', days: days, colors: terrainColors() };
@@ -417,8 +418,8 @@ function renderDayCard() {
   var dn = +d.slice(8, 10), per = state.settings.budgetKRW > 0 ? state.settings.budgetKRW / toKRW(b) / stats.n : 0;
   $('dcTitle').textContent = stats.m + '月' + dn + '日 周' + WD[new Date(stats.y, stats.m - 1, dn).getDay()];
   $('dcOver').hidden = !(per > 0 && tot > per);
-  $('dcTotal').textContent = fmt(tot, b);
-  $('dcCats').innerHTML = cats.map(function (v, i) { return v !== 0 ? '<li class="cat-' + i + '"><i></i>' + CATS[i] + ' ' + fmt(v, b) + '</li>' : ''; }).join('');
+  $('dcTotal').textContent = fmtEntry(tot, b);
+  $('dcCats').innerHTML = cats.map(function (v, i) { return v !== 0 ? '<li class="cat-' + i + '"><i></i>' + CATS[i] + ' ' + fmtEntry(v, b) + '</li>' : ''; }).join('');
   $('dcList').innerHTML = list.length ? list.map(function (e) { return '<li class="cat-' + catIdx(e.cat) + '"><span>' + esc(e.cat) + (e.note ? ' · ' + esc(e.note) : '') + '</span><span>' + fmtEntry(e.amount, e.cur) + '</span></li>'; }).join('') : '<li><span class="none">这天没有记录</span></li>';
   card.hidden = false;
 }
