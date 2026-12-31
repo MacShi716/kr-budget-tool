@@ -171,6 +171,11 @@ function monthStats() {
 
 /* ---------- 渲染 ---------- */
 var stats, flashId = null, toastTimer = 0;
+function dismissToast() {
+  var host = $('toastHost');
+  clearTimeout(toastTimer);
+  host.innerHTML = '';
+}
 function toast(text, opt) {
   opt = opt || {};
   var host = $('toastHost'); clearTimeout(toastTimer);
@@ -179,9 +184,15 @@ function toast(text, opt) {
   var sp = document.createElement('span'); sp.className = 'toast-text'; sp.textContent = text; el.appendChild(sp);
   if (opt.action) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = opt.action.label;
-    b.addEventListener('click', function () { clearTimeout(toastTimer); host.innerHTML = ''; opt.action.fn(); });
+    b.addEventListener('click', function () { dismissToast(); opt.action.fn(); });
     el.appendChild(b);
   }
+  var exitBtn = document.createElement('button');
+  exitBtn.type = 'button'; exitBtn.className = 'btn-exit'; exitBtn.textContent = '退出';
+  exitBtn.setAttribute('aria-keyshortcuts', 'Escape');
+  exitBtn.setAttribute('title', '退出提示（Esc）');
+  exitBtn.addEventListener('click', function () { dismissToast(); });
+  el.appendChild(exitBtn);
   host.appendChild(el);
   toastTimer = setTimeout(function () {
     el.classList.add('out');
@@ -397,6 +408,12 @@ function setChartMode(mode, persist) {
   if (mode === '3d') { ensureTerrain(); if (terrain) terrain.setActive(true); render3D(); }
   else { if (terrain) terrain.setActive(false); if (stats) renderCharts(); }
 }
+function exit3DView() {
+  if (chartMode !== '3d') return false;
+  setChartMode('2d', true);
+  toast('已退出 3D 立体月历地形', { kind: 'ok' });
+  return true;
+}
 function render3D() {
   if (chartMode !== '3d' || !stats) return;
   var dt = terrainData(), over = 0, i, lg = '', b = base();
@@ -427,6 +444,82 @@ function renderDayCard() {
 /* ---------- 动作 ---------- */
 function setMsg(el, text, kind) { el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
 function commit(flash) { flashId = flash || null; save(); renderAll(); flashId = null; }
+
+var confirmWait = null, confirmPrevFocus = null, appExited = false;
+function isOpen(el) { return el && !el.hidden; }
+function closeDayCard() {
+  if ($('dayCard').hidden) return false;
+  closedDay = view.day; renderDayCard();
+  toast('已退出当天明细', { kind: 'ok' });
+  return true;
+}
+function clearDayFilter(feedback) {
+  if (!view.day) return false;
+  view.day = null; closedDay = null; renderAll();
+  if (feedback !== false) toast('已退出当天筛选', { kind: 'ok' });
+  return true;
+}
+function closeCatBud() {
+  var d = $('catBudDetails');
+  if (!d.open) return false;
+  d.open = false;
+  toast('已退出分类预算', { kind: 'ok' });
+  return true;
+}
+function openConfirm(text, onOk) {
+  confirmWait = onOk;
+  confirmPrevFocus = document.activeElement;
+  $('confirmText').textContent = text;
+  $('confirmDlg').hidden = false;
+  $('confirmExit').focus();
+}
+function closeConfirm(ok) {
+  if ($('confirmDlg').hidden) return false;
+  $('confirmDlg').hidden = true;
+  var fn = confirmWait; confirmWait = null;
+  if (confirmPrevFocus && confirmPrevFocus.focus) { try { confirmPrevFocus.focus(); } catch (e) {} }
+  confirmPrevFocus = null;
+  if (ok && fn) fn();
+  else toast('已退出确认操作', { kind: 'ok' });
+  return true;
+}
+function showExited() {
+  appExited = true;
+  document.body.classList.add('is-exited');
+  $('exitedScreen').hidden = false;
+  document.title = '已退出 · 留学记账本';
+  $('btnReenter').focus();
+}
+function exitApp() {
+  save();
+  try { window.close(); } catch (e) {}
+  if (window.closed) return;
+  showExited();
+}
+function reenterApp() {
+  appExited = false;
+  document.body.classList.remove('is-exited');
+  $('exitedScreen').hidden = true;
+  document.title = '留学记账本 · 中韩多币种记账与预算';
+  toast('已重新进入留学记账本', { kind: 'ok' });
+  $('btnExit').focus();
+}
+function handleEscape(ev) {
+  if (ev.key !== 'Escape') return;
+  if (appExited) { ev.preventDefault(); return; }
+  if (isOpen($('confirmDlg'))) { ev.preventDefault(); closeConfirm(false); return; }
+  if ($('toastHost').children.length) { ev.preventDefault(); dismissToast(); return; }
+  if (isOpen($('dayCard'))) { ev.preventDefault(); closeDayCard(); return; }
+  if (view.day) { ev.preventDefault(); clearDayFilter(); return; }
+  if ($('catBudDetails').open) { ev.preventDefault(); closeCatBud(); return; }
+  if (chartMode === '3d') { ev.preventDefault(); exit3DView(); return; }
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA')) {
+    ev.preventDefault(); ae.blur(); return;
+  }
+  ev.preventDefault();
+  exitApp();
+}
 
 function addEntry(ev) {
   ev.preventDefault();
@@ -580,11 +673,23 @@ function init() {
   }
   $('calGrid').addEventListener('click', pickDay);
   $('trend').addEventListener('click', pickDay);
-  $('filterClear').addEventListener('click', function () { view.day = null; renderAll(); });
+  $('filterClear').addEventListener('click', function () { clearDayFilter(false); });
+  $('filterExit').addEventListener('click', function () { clearDayFilter(); });
   $('chartSeg').addEventListener('click', function (e) { var bt = e.target.closest('button[data-mode]'); if (bt) setChartMode(bt.getAttribute('data-mode'), true); });
   $('presetSeg').addEventListener('click', function (e) { var bt = e.target.closest('button[data-preset]'); if (!bt || !terrain) return; syncPresetBtns(bt.getAttribute('data-preset')); terrain.goPreset(bt.getAttribute('data-preset')); });
-  $('dcClose').addEventListener('click', function () { closedDay = view.day; renderDayCard(); });
+  $('dcClose').addEventListener('click', function () { closeDayCard(); });
   $('dcClear').addEventListener('click', function () { view.day = null; closedDay = null; renderAll(); });
+  $('exit3d').addEventListener('click', exit3DView);
+  $('fallback3dExit').addEventListener('click', exit3DView);
+  $('catBudExit').addEventListener('click', closeCatBud);
+  $('btnExit').addEventListener('click', exitApp);
+  $('btnExitFoot').addEventListener('click', exitApp);
+  $('btnReenter').addEventListener('click', reenterApp);
+  $('confirmExit').addEventListener('click', function () { closeConfirm(false); });
+  $('confirmCancel').addEventListener('click', function () { closeConfirm(false); });
+  $('confirmOk').addEventListener('click', function () { closeConfirm(true); });
+  $('confirmDlg').addEventListener('click', function (e) { if (e.target === $('confirmDlg')) closeConfirm(false); });
+  document.addEventListener('keydown', handleEscape);
   $('entryList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-del]'); if (!b) return;
     var id = b.getAttribute('data-del'), idx = -1;
@@ -618,8 +723,11 @@ function init() {
     state.entries = state.entries.filter(function (e) { return !e.sample; }).concat(sampleEntries()); view.ym = ymOf(todayStr()); view.day = null; commit();
   });
   $('btnWipe').addEventListener('click', function () {
-    if (!window.confirm('确定清空全部记录吗？汇率和预算设置会保留。建议先导出备份。')) return;
-    state.entries = []; view.day = null; commit(); setMsg($('importMsg'), '已清空全部记录。', 'ok');
+    openConfirm('确定清空全部记录吗？汇率和预算设置会保留。建议先导出备份。点「退出」可取消。', function () {
+      state.entries = []; view.day = null; commit();
+      setMsg($('importMsg'), '已清空全部记录。', 'ok');
+      toast('已清空全部记录', { kind: 'ok' });
+    });
   });
   $('btnExportJson').addEventListener('click', exportJson);
   $('btnExportCsv').addEventListener('click', exportCsv);
